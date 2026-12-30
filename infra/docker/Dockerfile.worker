@@ -1,0 +1,51 @@
+# GoPaaS Sign Worker (BullMQ) — image de production
+# Contexte de build : racine du dépôt
+#   docker build -f infra/docker/Dockerfile.worker -t gopaas-sign-worker:local .
+
+# ── 1. Dépendances ──
+FROM node:20-bookworm-slim AS deps
+WORKDIR /app
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/api-client/package.json packages/api-client/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/evidence-verify/package.json packages/evidence-verify/
+COPY packages/i18n/package.json packages/i18n/
+COPY packages/server-runtime/package.json packages/server-runtime/
+COPY packages/ui/package.json packages/ui/
+COPY tests/e2e/package.json tests/e2e/
+COPY prisma ./prisma
+# « . » (racine) apporte le CLI prisma, nécessaire à la génération du client.
+RUN pnpm install --frozen-lockfile --filter . --filter "@gopaas-sign/worker..."
+
+# ── 2. Build (worker + server-runtime + i18n) ──
+FROM deps AS build
+COPY apps/worker apps/worker
+COPY packages/server-runtime packages/server-runtime
+COPY packages/i18n packages/i18n
+RUN pnpm --filter "@gopaas-sign/worker..." build
+
+# ── 3. Déploiement épuré ──
+FROM build AS deploy
+RUN pnpm --filter @gopaas-sign/worker deploy --prod /out
+RUN mkdir -p /out/prisma \
+ && cp prisma/schema.prisma /out/prisma/ \
+ && node_modules/.bin/prisma generate --schema=/out/prisma/schema.prisma \
+ && rm -rf /out/prisma
+
+# ── 4. Runtime ──
+FROM node:20-bookworm-slim AS runner
+ENV NODE_ENV=production
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=deploy --chown=node:node /out /app
+USER node
+CMD ["node", "dist/main.js"]

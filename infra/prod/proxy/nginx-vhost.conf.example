@@ -1,0 +1,89 @@
+# GoPaaS Sign — exemple de vhost pour le reverse proxy nginx EXISTANT du serveur.
+#
+# Le proxy du serveur garde les ports 80/443 et le TLS (certificats Let's
+# Encrypt gérés par lui, ex. certbot --nginx) ; il relaie vers le gateway de
+# la pile, publié uniquement sur 127.0.0.1 :
+#   production     sign.gopaas.net          -> 127.0.0.1:8480
+#   préproduction  <sous-domaine preprod>   -> 127.0.0.1:8481 (copier ce fichier)
+#
+# Le proxy doit tourner SUR L'HÔTE (pas dans un conteneur avec son propre
+# réseau), sinon 127.0.0.1:8480 désigne le conteneur du proxy lui-même.
+#
+# Chaîne de confiance : proxy (ici) -> gateway -> API, d'où TRUST_PROXY_HOPS=2.
+
+# À placer dans le contexte http {} (ex. /etc/nginx/conf.d/gopaas-sign-log.conf) :
+# journal SANS chaîne de requête. /activate et /reset-password portent des
+# jetons à usage unique dans l'URL (?token=...) : ne pas journaliser $request,
+# $request_uri ni $args.
+# Jetons porteurs dans le CHEMIN, journalisés masqués : /sign/<jeton> (lien
+# d'invitation) et /api/v1/public/sessions/<id>/... (session du portail).
+# $uri est décodé et normalisé ; « ~* » car le portail et l'API ignorent la
+# casse. Valeur ASCII : nginx échappe les octets non ASCII du journal.
+#
+# map $uri $gopaas_sign_log_path {
+#     "~*^/sign/"                                                "/sign/<masque>";
+#     "~*^/api/v1/public/sessions/[^/]+(?<gs_session_tail>.*)$"  "/api/v1/public/sessions/<masque>$gs_session_tail";
+#     default                                                    $uri;
+# }
+# log_format gopaas_sign_noquery '$remote_addr - [$time_local] "$request_method $gopaas_sign_log_path $server_protocol" '
+#                                '$status $body_bytes_sent "$http_user_agent"';
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name sign.gopaas.net;
+
+    # Défi HTTP-01 Let's Encrypt (adapter au répertoire utilisé par certbot).
+    location /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;                      # nginx >= 1.25.1 ; sinon « listen 443 ssl http2; »
+    server_name sign.gopaas.net;
+
+    ssl_certificate     /etc/letsencrypt/live/sign.gopaas.net/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/sign.gopaas.net/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+
+    access_log /var/log/nginx/gopaas-sign.access.log gopaas_sign_noquery;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Même limite que le gateway et l'API (20 Mo). Le refus est rendu en JSON,
+    # comme celui du gateway, pour rester lisible par le SDK (pas de page HTML).
+    client_max_body_size 20m;
+    error_page 413 @payload_too_large;
+
+    # Au niveau serveur : hérités par les deux locations ci-dessous.
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    # Remplace (et n'étend pas) un X-Forwarded-For envoyé par le client.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 60s;
+
+    location / {
+        proxy_pass http://127.0.0.1:8480;
+    }
+
+    # Portail : sur une erreur amont, nginx écrit dans error_log la ligne de
+    # requête complète (identifiant de session, chaîne de requête). Ici,
+    # seulement « crit » ; l'échec reste visible dans le journal d'accès.
+    location ~* ^/api/v1/public/sessions/ {
+        error_log /var/log/nginx/gopaas-sign.error.log crit;
+        proxy_pass http://127.0.0.1:8480;
+    }
+
+    location @payload_too_large {
+        default_type application/json;
+        return 413 '{"code":"PAYLOAD_TOO_LARGE","message":"Le fichier dépasse la taille maximale autorisée (20 Mo)."}';
+    }
+}

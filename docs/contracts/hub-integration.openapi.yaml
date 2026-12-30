@@ -1,0 +1,173 @@
+openapi: 3.1.0
+info:
+  title: GoPaaS Sign — contrat d'intégration Hub
+  version: 0.1.0
+  description: |
+    Endpoints internes Sign destinés au Hub (service-to-service).
+    Non exposés publiquement. À implémenter après stabilisation de l'API métier Sign,
+    pas sur le chemin critique du MVP Sign.
+servers:
+  - url: https://sign.gopaas.net
+    description: Production Sign
+security:
+  - HubServiceBearer: []
+paths:
+  /internal/v1/health:
+    get:
+      operationId: health
+      summary: Healthcheck provisionnement
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+  /internal/v1/tenants:
+    post:
+      operationId: provisionTenant
+      summary: Provisionne ou reprend un tenant Sign (idempotent)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvisionTenantRequest"
+      responses:
+        "200":
+          description: Tenant existant repris
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionTenantResponse"
+        "201":
+          description: Tenant créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionTenantResponse"
+  /internal/v1/tenants/{tenantId}:
+    patch:
+      operationId: syncTenant
+      summary: Synchronise statut abonnement et entitlements miroir
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: organization.id Sign (= app_tenant.external_tenant_id)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncTenantRequest"
+      responses:
+        "200":
+          description: Mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionTenantResponse"
+        "404":
+          description: Tenant inconnu
+  /internal/v1/tenants/{tenantId}/export:
+    post:
+      operationId: exportOrDeleteTenant
+      summary: Déclenche export / anonymisation RGPD
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [export, anonymize]
+      responses:
+        "202":
+          description: Job accepté
+components:
+  securitySchemes:
+    HubServiceBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Hub service token
+  schemas:
+    ProvisionTenantRequest:
+      type: object
+      required: [hub_organization_id, hub_subscription_id, name, default_locale]
+      properties:
+        hub_organization_id:
+          type: string
+          format: uuid
+        hub_subscription_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        default_locale:
+          type: string
+          enum: [fr, en, de, pt, it, es, el]
+        owner:
+          type: object
+          properties:
+            email:
+              type: string
+              format: email
+            oidc_issuer:
+              type: string
+            oidc_subject:
+              type: string
+        entitlements:
+          type: object
+          additionalProperties:
+            type: [number, string, boolean]
+    ProvisionTenantResponse:
+      type: object
+      required: [external_tenant_id, status]
+      properties:
+        external_tenant_id:
+          type: string
+          format: uuid
+          description: organization.id Sign
+        status:
+          type: string
+          enum: [active, suspended, pending]
+        hub_organization_id:
+          type: string
+          format: uuid
+    SyncTenantRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [active, suspended]
+        entitlements:
+          type: object
+          additionalProperties:
+            type: [number, string, boolean]
+        plan_code:
+          type: string

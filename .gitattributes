@@ -1,0 +1,5 @@
+# Scripts shell exécutés dans des conteneurs / sur le serveur Linux : toujours LF.
+*.sh text eol=lf
+# Unités systemd copiées sur le serveur.
+*.service text eol=lf
+*.timer text eol=lf

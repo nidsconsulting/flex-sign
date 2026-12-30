@@ -1,0 +1,15 @@
+{
+  "VALIDATION_ERROR": "Μη έγκυρα δεδομένα",
+  "UNAUTHORIZED": "Απαιτείται έλεγχος ταυτότητας",
+  "FORBIDDEN": "Άρνηση πρόσβασης",
+  "REQUEST_NOT_FOUND": "Το αίτημα υπογραφής δεν βρέθηκε",
+  "DOCUMENT_NOT_FOUND": "Το έγγραφο δεν βρέθηκε",
+  "TEMPLATE_NOT_FOUND": "Το πρότυπο δεν βρέθηκε",
+  "CONFLICT": "Σύγκρουση κατάστασης",
+  "RATE_LIMITED": "Πάρα πολλά αιτήματα, δοκιμάστε αργότερα",
+  "IDEMPOTENCY_CONFLICT": "Σύγκρουση κλειδιού ιδεμποτένειας",
+  "INTERNAL_ERROR": "Εσωτερικό σφάλμα",
+  "SESSION_EXPIRED": "Η συνεδρία έληξε",
+  "OTP_INVALID": "Μη έγκυρος κωδικός OTP",
+  "OTP_LOCKED": "Πάρα πολλές προσπάθειες OTP"
+}

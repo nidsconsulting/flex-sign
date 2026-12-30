@@ -1,0 +1,64 @@
+# GoPaaS Sign — surcharge « local-check » de la pile de production
+#
+# Valide la pile de production sur un poste, sans registre ni services OVH :
+#   - images construites depuis le dépôt (build:) au lieu d'être tirées ;
+#   - S3 simulé (adobe/s3mock) et SMTP simulé (Mailpit), joignables seulement
+#     depuis le réseau de la pile (aucun port publié hors gateway).
+#
+#   docker compose -f infra/prod/docker-compose.yml \
+#     -f infra/prod/docker-compose.local-check.yml \
+#     --env-file infra/prod/.env.local-check up -d --build
+#
+# .env.local-check n'est pas versionné (voir infra/prod/README.md pour son contenu).
+
+services:
+  # Même image que api, construite par le service api (deux builds du même
+  # nom d'image en parallèle entrent en conflit) : jamais tirée d'un registre.
+  migrate:
+    pull_policy: never
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.api
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.worker
+    depends_on:
+      s3:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.gateway
+
+  # S3 compatible (HTTP :9090), bucket créé au démarrage.
+  s3:
+    image: adobe/s3mock:latest
+    restart: unless-stopped
+    environment:
+      initialBuckets: gopaas-sign
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: gopaas-sign
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:9090/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # SMTP :1025 ; le worker exige SMTP_USER/SMTP_PASSWORD en production :
+  # Mailpit accepte n'importe quels identifiants, sans TLS.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"

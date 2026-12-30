@@ -1,0 +1,14 @@
+{
+  "title": "Paquete de evidencias",
+  "manifest.title": "Manifiesto",
+  "manifest.hash": "Resumen SHA-256",
+  "seal.alg": "Algoritmo de sello",
+  "seal.ref": "Referencia del sello",
+  "event.chain": "Cadena de eventos",
+  "event.type": "Tipo",
+  "event.occurred_at": "Ocurrido el",
+  "download.package": "Descargar paquete",
+  "verify.ok": "Integridad verificada",
+  "verify.fail": "Error de verificación",
+  "retention.note": "Conservado según la política de retención de la organización"
+}

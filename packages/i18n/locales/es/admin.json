@@ -1,0 +1,23 @@
+{
+  "title": "Administración",
+  "members.title": "Miembros",
+  "members.invite": "Invitar",
+  "members.role": "Rol",
+  "role.owner": "Propietario",
+  "role.admin": "Administrador",
+  "role.member": "Miembro",
+  "role.viewer": "Solo lectura",
+  "api_keys.title": "Claves API",
+  "api_keys.create": "Crear clave",
+  "api_keys.revoke": "Revocar",
+  "api_keys.scopes": "Scopes",
+  "webhooks.title": "Webhooks",
+  "webhooks.url": "URL",
+  "webhooks.rotate": "Rotar secreto",
+  "org.settings": "Ajustes de organización",
+  "org.locale": "Locale predeterminado",
+  "org.retention": "Retención (meses)",
+  "org.otp_required": "OTP obligatorio para firmantes",
+  "usage.title": "Uso",
+  "usage.period": "Periodo"
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Nachweis-Paket",
+  "manifest.title": "Manifest",
+  "manifest.hash": "SHA-256-Prüfsumme",
+  "seal.alg": "Siegelalgorithmus",
+  "seal.ref": "Siegelreferenz",
+  "event.chain": "Ereigniskette",
+  "event.type": "Typ",
+  "event.occurred_at": "Eingetreten am",
+  "download.package": "Paket herunterladen",
+  "verify.ok": "Integrität bestätigt",
+  "verify.fail": "Überprüfung fehlgeschlagen",
+  "retention.note": "Aufbewahrt gemäß der Aufbewahrungsrichtlinie der Organisation"
+}

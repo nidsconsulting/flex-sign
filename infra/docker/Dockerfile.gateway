@@ -1,0 +1,40 @@
+# GoPaaS Sign Gateway : SPA (Vite) + reverse proxy nginx vers l'API
+# Contexte de build : racine du dépôt
+#   docker build -f infra/docker/Dockerfile.gateway -t gopaas-sign-gateway:local .
+
+# ── 1. Dépendances ──
+FROM node:20-bookworm-slim AS deps
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/api-client/package.json packages/api-client/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/evidence-verify/package.json packages/evidence-verify/
+COPY packages/i18n/package.json packages/i18n/
+COPY packages/server-runtime/package.json packages/server-runtime/
+COPY packages/ui/package.json packages/ui/
+COPY tests/e2e/package.json tests/e2e/
+COPY prisma ./prisma
+RUN pnpm install --frozen-lockfile --filter "@gopaas-sign/web..."
+
+# ── 2. Build du SPA ──
+FROM deps AS build
+COPY apps/web apps/web
+COPY packages/api-client packages/api-client
+COPY packages/contracts packages/contracts
+COPY packages/i18n packages/i18n
+COPY packages/ui packages/ui
+ENV VITE_API_BASE_URL=/api/v1
+RUN pnpm --filter "@gopaas-sign/web..." build
+
+# ── 3. Runtime nginx non-root (port 8080) ──
+FROM nginx:1.27-alpine AS runner
+COPY infra/docker/gateway/nginx.conf /etc/nginx/nginx.conf
+COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+# nginx.conf écrit pid/caches dans /tmp : l'utilisateur « nginx » suffit.
+USER nginx
+EXPOSE 8080
+CMD ["nginx", "-g", "daemon off;"]

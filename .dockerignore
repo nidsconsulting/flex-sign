@@ -1,0 +1,34 @@
+# Secrets et espace de travail local : ne jamais entrer dans un contexte de build
+.openacp
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Dépendances, builds, caches
+node_modules
+**/node_modules
+**/dist
+**/build
+.turbo
+**/.turbo
+.pnpm-store
+**/*.tsbuildinfo
+
+# VCS, outils, documentation interne
+.git
+.github
+.superpowers
+.vscode
+.idea
+docs
+plan
+
+# Sorties de tests
+coverage
+**/coverage
+test-results
+**/test-results
+playwright-report
+**/playwright-report
+**/*.log

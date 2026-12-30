@@ -1,0 +1,15 @@
+{
+  "VALIDATION_ERROR": "Dati non validi",
+  "UNAUTHORIZED": "Autenticazione richiesta",
+  "FORBIDDEN": "Accesso negato",
+  "REQUEST_NOT_FOUND": "Richiesta di firma non trovata",
+  "DOCUMENT_NOT_FOUND": "Documento non trovato",
+  "TEMPLATE_NOT_FOUND": "Modello non trovato",
+  "CONFLICT": "Conflitto di stato",
+  "RATE_LIMITED": "Troppe richieste, riprova più tardi",
+  "IDEMPOTENCY_CONFLICT": "Conflitto chiave di idempotenza",
+  "INTERNAL_ERROR": "Errore interno",
+  "SESSION_EXPIRED": "Sessione scaduta",
+  "OTP_INVALID": "Codice OTP non valido",
+  "OTP_LOCKED": "Troppi tentativi OTP"
+}

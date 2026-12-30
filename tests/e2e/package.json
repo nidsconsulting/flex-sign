@@ -1,0 +1,13 @@
+{
+  "name": "@gopaas-sign/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node ./run-tests.mjs",
+    "test:e2e": "playwright test",
+    "test:smoke": "playwright test smoke.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1"
+  }
+}

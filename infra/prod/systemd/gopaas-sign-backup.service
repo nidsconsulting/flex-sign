@@ -1,0 +1,31 @@
+# GoPaaS Sign — sauvegarde chiffrée quotidienne de la base de production.
+# Déclenché par gopaas-sign-backup.timer (02:30). Installation : infra/prod/README.md.
+#
+#   sudo cp gopaas-sign-backup.service gopaas-sign-backup.timer gopaas-sign-backup-failure@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now gopaas-sign-backup.timer
+#   sudo systemctl start gopaas-sign-backup.service    # essai immédiat
+#   journalctl -u gopaas-sign-backup.service           # résultat
+[Unit]
+Description=GoPaaS Sign - sauvegarde chiffree PostgreSQL (prod)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# Échec (code non nul, délai dépassé) : alerte dans le journal et, si
+# configuré, par email (gopaas-sign-backup-failure@.service).
+OnFailure=gopaas-sign-backup-failure@%n.service
+
+[Service]
+Type=oneshot
+# Utilisateur de déploiement (groupe docker), propriétaire de /opt/gopaas-sign.
+User=deploy
+Group=deploy
+UMask=0077
+ExecStart=/opt/gopaas-sign/scripts/backup.sh prod
+# Préproduction (facultatif) : ajouter une seconde ligne
+# ExecStart=/opt/gopaas-sign/scripts/backup.sh preprod
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full

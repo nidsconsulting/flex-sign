@@ -1,0 +1,56 @@
+# GoPaaS Sign API (NestJS) — image de production
+# Contexte de build : racine du dépôt
+#   docker build -f infra/docker/Dockerfile.api -t gopaas-sign-api:local .
+
+# ── 1. Dépendances (couche cachée tant que les manifestes ne changent pas) ──
+FROM node:20-bookworm-slim AS deps
+WORKDIR /app
+# openssl : requis par le moteur Prisma sur bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/api-client/package.json packages/api-client/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/evidence-verify/package.json packages/evidence-verify/
+COPY packages/i18n/package.json packages/i18n/
+COPY packages/server-runtime/package.json packages/server-runtime/
+COPY packages/ui/package.json packages/ui/
+COPY tests/e2e/package.json tests/e2e/
+# Le postinstall racine exécute « prisma generate » : le schéma doit être présent.
+COPY prisma ./prisma
+RUN pnpm install --frozen-lockfile --filter "@gopaas-sign/api..."
+
+# ── 2. Build (api + server-runtime, dans l'ordre topologique) ──
+FROM deps AS build
+COPY apps/api apps/api
+COPY packages/server-runtime packages/server-runtime
+RUN pnpm --filter "@gopaas-sign/api..." build
+
+# ── 3. Déploiement épuré : uniquement les dépendances de production ──
+FROM build AS deploy
+RUN pnpm --filter @gopaas-sign/api deploy --prod /out
+# Le client Prisma généré n'est pas conservé par « deploy » : on le régénère
+# dans /out (le client @prisma/client est résolu depuis /out/prisma).
+RUN mkdir -p /out/prisma \
+ && cp -r prisma/schema.prisma prisma/migrations prisma/sql /out/prisma/ \
+ && cd /out && node_modules/.bin/prisma generate --schema=prisma/schema.prisma
+
+# ── 4. Runtime ──
+FROM node:20-bookworm-slim AS runner
+ENV NODE_ENV=production
+# postgresql-client : psql utilisé par migrate.sh (rls.sql, auth-lookups.sql, ALTER ROLE)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates postgresql-client \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=deploy --chown=node:node /out /app
+# Script du service Compose « migrate » (infra/prod) : propriété root, non modifiable.
+COPY --chmod=0555 infra/prod/scripts/migrate.sh /app/infra/prod/scripts/migrate.sh
+USER node
+EXPOSE 3000
+CMD ["node", "dist/main.js"]

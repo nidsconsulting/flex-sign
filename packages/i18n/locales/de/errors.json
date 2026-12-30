@@ -1,0 +1,15 @@
+{
+  "VALIDATION_ERROR": "Ungültige Daten",
+  "UNAUTHORIZED": "Authentifizierung erforderlich",
+  "FORBIDDEN": "Zugriff verweigert",
+  "REQUEST_NOT_FOUND": "Signaturanfrage nicht gefunden",
+  "DOCUMENT_NOT_FOUND": "Dokument nicht gefunden",
+  "TEMPLATE_NOT_FOUND": "Vorlage nicht gefunden",
+  "CONFLICT": "Statuskonflikt",
+  "RATE_LIMITED": "Zu viele Anfragen, später erneut versuchen",
+  "IDEMPOTENCY_CONFLICT": "Konflikt des Idempotenzschlüssels",
+  "INTERNAL_ERROR": "Interner Fehler",
+  "SESSION_EXPIRED": "Sitzung abgelaufen",
+  "OTP_INVALID": "Ungültiger OTP-Code",
+  "OTP_LOCKED": "Zu viele OTP-Versuche"
+}

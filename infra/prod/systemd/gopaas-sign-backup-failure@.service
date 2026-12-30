@@ -1,0 +1,22 @@
+# GoPaaS Sign — alerte d'échec de la sauvegarde (OnFailure= de
+# gopaas-sign-backup.service ; %i = nom de l'unité en échec).
+#
+#   sudo cp gopaas-sign-backup-failure@.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   # essai : sudo systemctl start gopaas-sign-backup-failure@gopaas-sign-backup.service
+#   journalctl -t gopaas-sign-backup -p err     # alertes émises
+#
+# Toujours : une ligne de priorité « err » dans le journal (étiquette
+# gopaas-sign-backup), à relever par la supervision (RUNBOOK §17).
+# Email (facultatif) : renseigner ALERT_EMAIL dans la copie installée ; envoyé
+# seulement si la commande `mail` du serveur est configurée.
+[Unit]
+Description=GoPaaS Sign - alerte d'echec de %i
+
+[Service]
+Type=oneshot
+Environment=ALERT_EMAIL=
+ExecStart=/bin/sh -c 'msg="GoPaaS Sign : echec de %i sur $$(hostname) le $$(date -Is) ; detail : journalctl -u %i"; logger -p user.err -t gopaas-sign-backup "$$msg"; if [ -n "$$ALERT_EMAIL" ] && command -v mail >/dev/null 2>&1; then journalctl -u %i -n 50 --no-pager | mail -s "[GoPaaS Sign] echec de %i" "$$ALERT_EMAIL"; fi'
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full

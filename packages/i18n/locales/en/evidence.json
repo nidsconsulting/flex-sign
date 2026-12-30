@@ -1,0 +1,14 @@
+{
+  "title": "Evidence package",
+  "manifest.title": "Manifest",
+  "manifest.hash": "SHA-256 digest",
+  "seal.alg": "Seal algorithm",
+  "seal.ref": "Seal reference",
+  "event.chain": "Event chain",
+  "event.type": "Type",
+  "event.occurred_at": "Occurred at",
+  "download.package": "Download package",
+  "verify.ok": "Integrity verified",
+  "verify.fail": "Verification failed",
+  "retention.note": "Retained according to the organization retention policy"
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Dossier de preuve",
+  "manifest.title": "Manifeste",
+  "manifest.hash": "Empreinte SHA-256",
+  "seal.alg": "Algorithme de scellement",
+  "seal.ref": "Référence du sceau",
+  "event.chain": "Chaîne d'événements",
+  "event.type": "Type",
+  "event.occurred_at": "Survenu à",
+  "download.package": "Télécharger le package",
+  "verify.ok": "Intégrité vérifiée",
+  "verify.fail": "Échec de vérification",
+  "retention.note": "Conservé selon la politique de rétention de l'organisation"
+}

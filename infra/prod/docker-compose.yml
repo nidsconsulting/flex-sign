@@ -1,0 +1,196 @@
+# GoPaaS Sign — pile de production (Docker Compose v2)
+#
+# Un seul fichier pour la production et la préproduction ; seul le fichier
+# d'environnement change (voir infra/prod/README.md et .env.example) :
+#   production     : /opt/gopaas-sign/prod.env     (COMPOSE_PROJECT_NAME=gopaas-sign,         GATEWAY_PORT=8480)
+#   préproduction  : /opt/gopaas-sign/preprod.env  (COMPOSE_PROJECT_NAME=gopaas-sign-preprod, GATEWAY_PORT=8481)
+#
+#   Mise à jour : TOUJOURS scripts/deploy.sh <prod|preprod> <tag> (jamais un
+#   simple « docker compose up -d », qui coupe le service si la migration
+#   échoue — voir le service migrate et README.md).
+#
+# Seul le gateway publie un port, et uniquement sur 127.0.0.1 : le reverse proxy
+# existant du serveur (TLS) relaie vers lui. PostgreSQL et Redis ne publient rien.
+#
+# DATABASE_URL et REDIS_URL sont construites ici (ne pas les mettre dans le
+# fichier d'environnement) ; les mots de passe POSTGRES_PASSWORD et
+# APP_DB_PASSWORD doivent donc être sûrs dans une URL (openssl rand -hex 32).
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# Conteneurs applicatifs : aucune capacité Linux, pas d'élévation de privilèges.
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# Le fichier d'environnement contient aussi le mot de passe du rôle
+# propriétaire (superutilisateur) : on le masque dans l'API et le worker, qui
+# n'ont besoin que de DATABASE_URL (rôle gopaas_sign_app, sous RLS).
+x-runtime-env: &runtime-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://gopaas_sign_app:${APP_DB_PASSWORD:?APP_DB_PASSWORD requis}@postgres:5432/gopaas_sign?schema=public
+  REDIS_URL: redis://redis:6379
+  POSTGRES_PASSWORD: ""
+  APP_DB_PASSWORD: ""
+  DATABASE_URL_OWNER: ""
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    # Pas d'env_file : PostgreSQL n'a besoin d'aucun secret applicatif.
+    environment:
+      POSTGRES_USER: gopaas_sign
+      POSTGRES_DB: gopaas_sign
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gopaas_sign -d gopaas_sign"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: "1.0"
+    logging: *logging
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # noeviction : BullMQ ne tolère pas l'éviction de clés ; maxmemory sous la
+    # limite du conteneur pour obtenir une erreur Redis plutôt qu'un OOM kill.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+    logging: *logging
+
+  # Exécuté à chaque « up » avant le démarrage d'api et worker : prisma
+  # migrate deploy, rls.sql, auth-lookups.sql, mot de passe de gopaas_sign_app.
+  # ATTENTION : ce depends_on ne protège PAS l'ancienne version. Avec un simple
+  # « docker compose up -d », Compose recrée api/worker/gateway AVANT la fin de
+  # migrate et les laisse arrêtés s'il échoue (coupure). Pour une mise à jour,
+  # passer par scripts/deploy.sh, qui exécute migrate seul avant toute bascule
+  # (voir README.md, « Déployer, revenir en arrière »).
+  migrate:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY requis}/gopaas-sign-api:${IMAGE_TAG:?IMAGE_TAG requis}
+    command: ["/app/infra/prod/scripts/migrate.sh"]
+    restart: "no"
+    env_file: ${ENV_FILE:?ENV_FILE requis}
+    environment:
+      NODE_ENV: production
+      DATABASE_URL_OWNER: postgresql://gopaas_sign:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}@postgres:5432/gopaas_sign?schema=public
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD requis}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    <<: *hardening
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
+    logging: *logging
+
+  api:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY requis}/gopaas-sign-api:${IMAGE_TAG:?IMAGE_TAG requis}
+    restart: unless-stopped
+    env_file: ${ENV_FILE:?ENV_FILE requis}
+    environment:
+      <<: *runtime-env
+      PORT: "3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Pas de curl/wget dans l'image : fetch de Node 20.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    <<: *hardening
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "1.0"
+    logging: *logging
+
+  worker:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY requis}/gopaas-sign-worker:${IMAGE_TAG:?IMAGE_TAG requis}
+    restart: unless-stopped
+    env_file: ${ENV_FILE:?ENV_FILE requis}
+    environment:
+      <<: *runtime-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Le worker n'expose pas de port : on vérifie qu'il joint Redis.
+      test: ["CMD", "node", "-e", "require('net').connect(6379,'redis',function(){this.end();process.exit(0)}).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # Laisse BullMQ terminer les jobs en cours (SIGTERM -> worker.close()).
+    stop_grace_period: 30s
+    <<: *hardening
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "0.5"
+    logging: *logging
+
+  # SPA + reverse proxy /api/ -> api:3000 (nginx non-root, port 8080).
+  # Pas d'env_file : composant exposé, il ne reçoit aucun secret.
+  gateway:
+    image: ${IMAGE_REGISTRY:?IMAGE_REGISTRY requis}/gopaas-sign-gateway:${IMAGE_TAG:?IMAGE_TAG requis}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:?GATEWAY_PORT requis}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    <<: *hardening
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+    logging: *logging
+
+volumes:
+  pgdata:
+  redisdata:

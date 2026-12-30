@@ -1,0 +1,56 @@
+{
+  "slug": "sign",
+  "name": "GoPaaS Sign",
+  "version": "1.0.0-mvp",
+  "api_base_url": "https://sign.gopaas.net/api/v1",
+  "public_signing_base_url": "https://sign.gopaas.net/s",
+  "hub_ui_path": "/sign",
+  "provisioning_mode": "http_callback",
+  "status": "active",
+  "locales": ["fr", "en", "de", "pt", "it", "es", "el"],
+  "locale_aliases": { "gr": "el" },
+  "capabilities": [
+    "documents.upload",
+    "templates.versioned",
+    "signature_requests",
+    "public_signing",
+    "evidence.export",
+    "webhooks.hmac",
+    "api_keys",
+    "usage.metering"
+  ],
+  "scopes": [
+    "documents:read",
+    "documents:write",
+    "templates:read",
+    "templates:write",
+    "requests:read",
+    "requests:write",
+    "webhooks:read",
+    "webhooks:write",
+    "usage:read"
+  ],
+  "usage_metrics": [
+    "signature_requests",
+    "documents_uploaded",
+    "emails_sent",
+    "storage_bytes",
+    "api_calls",
+    "recipients_invited"
+  ],
+  "plans": [
+    {
+      "code": "sign_starter",
+      "interval": "month",
+      "currency": "EUR",
+      "notes": "Placeholder — tarification Hub Phase 2"
+    }
+  ],
+  "internal_endpoints": {
+    "provision_tenant": "/internal/v1/tenants",
+    "sync_entitlements": "/internal/v1/tenants/{id}",
+    "health": "/internal/v1/health",
+    "export": "/internal/v1/tenants/{id}/export"
+  },
+  "notes": "Manifeste figé pour compatibilité Hub. Ne pas conditionner le MVP Sign à l'existence de Hub."
+}

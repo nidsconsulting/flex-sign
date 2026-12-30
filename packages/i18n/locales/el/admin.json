@@ -1,0 +1,23 @@
+{
+  "title": "Διαχείριση",
+  "members.title": "Μέλη",
+  "members.invite": "Πρόσκληση",
+  "members.role": "Ρόλος",
+  "role.owner": "Ιδιοκτήτης",
+  "role.admin": "Διαχειριστής",
+  "role.member": "Μέλος",
+  "role.viewer": "Θεατής",
+  "api_keys.title": "Κλειδιά API",
+  "api_keys.create": "Δημιουργία κλειδιού",
+  "api_keys.revoke": "Ανάκληση",
+  "api_keys.scopes": "Scopes",
+  "webhooks.title": "Webhooks",
+  "webhooks.url": "URL",
+  "webhooks.rotate": "Περιστροφή μυστικού",
+  "org.settings": "Ρυθμίσεις οργανισμού",
+  "org.locale": "Προεπιλεγμένη γλώσσα",
+  "org.retention": "Διατήρηση (μήνες)",
+  "org.otp_required": "Υποχρεωτικό OTP για υπογράφοντες",
+  "usage.title": "Χρήση",
+  "usage.period": "Περίοδος"
+}

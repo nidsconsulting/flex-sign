@@ -1,0 +1,69 @@
+# GoPaaS Sign — exemple de vhost pour un reverse proxy Apache 2.4 EXISTANT.
+#
+# Modules : ssl, proxy, proxy_http, headers, rewrite, setenvif
+#   a2enmod ssl proxy proxy_http headers rewrite setenvif
+# Le proxy du serveur garde les ports 80/443 et le TLS (certificats Let's
+# Encrypt gérés par lui, ex. certbot --apache) ; il relaie vers le gateway de
+# la pile, publié uniquement sur 127.0.0.1 :
+#   production     sign.gopaas.net          -> 127.0.0.1:8480
+#   préproduction  <sous-domaine preprod>   -> 127.0.0.1:8481 (copier ce fichier)
+#
+# Chaîne de confiance : proxy (ici) -> gateway -> API, d'où TRUST_PROXY_HOPS=2.
+#
+# Journal : /activate et /reset-password portent des jetons à usage unique
+# dans l'URL (?token=...) : jamais %r ni %q. Le chemin journalisé (sans chaîne
+# de requête) est préparé dans la variable GS_LOG_PATH par les SetEnvIf du
+# vhost (mod_setenvif), car mod_log_config ne sait pas réécrire %U : les jetons
+# porteurs du CHEMIN, /sign/<jeton> (lien d'invitation) et
+# /api/v1/public/sessions/<id>/... (session du portail), y sont masqués.
+
+LogFormat "%a - %t \"%m %{GS_LOG_PATH}e %H\" %>s %b \"%{User-Agent}i\"" gopaas_sign_noquery
+
+<VirtualHost *:80>
+    ServerName sign.gopaas.net
+    RewriteEngine On
+    # Laisser passer le défi HTTP-01 Let's Encrypt.
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName sign.gopaas.net
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/sign.gopaas.net/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/sign.gopaas.net/privkey.pem
+    Include /etc/letsencrypt/options-ssl-apache.conf
+
+    # Chemin journalisé : Request_URI est le chemin décodé, sans chaîne de
+    # requête ; la dernière règle applicable l'emporte. Insensible à la casse
+    # comme le portail et l'API. Valeur ASCII (pas d'accent dans le journal).
+    SetEnvIf       Request_URI "^(.*)$" GS_LOG_PATH=$1
+    SetEnvIfNoCase Request_URI "^/+sign/" GS_LOG_PATH=/sign/<masque>
+    SetEnvIfNoCase Request_URI "^/+api/v1/public/sessions/+[^/]+(.*)$" GS_LOG_PATH=/api/v1/public/sessions/<masque>$1
+    CustomLog ${APACHE_LOG_DIR}/gopaas-sign.access.log gopaas_sign_noquery
+    ErrorLog  ${APACHE_LOG_DIR}/gopaas-sign.error.log
+    # Portail : une erreur de proxy peut écrire l'URL (identifiant de session)
+    # dans le journal d'erreurs ; ici, seulement « crit ».
+    <LocationMatch "(?i)^/+api/v1/public/sessions/">
+        LogLevel crit
+    </LocationMatch>
+
+    Header always set Strict-Transport-Security "max-age=31536000"
+
+    # Limite d'upload : 20 Mo, appliquée par le gateway qui répond en JSON
+    # ({"code":"PAYLOAD_TOO_LARGE",...}, lisible par le SDK). Apache ne sert
+    # que de garde-fou au-dessus (25 Mo) : à 20 Mo pile, c'est sa page 413 HTML
+    # qui partirait au lieu du JSON.
+    LimitRequestBody 26214400
+
+    ProxyRequests Off
+    ProxyPreserveHost On
+    ProxyTimeout 60
+    # X-Forwarded-For : on écarte la valeur envoyée par le client ; mod_proxy
+    # ajoute ensuite l'adresse réelle du client.
+    RequestHeader unset X-Forwarded-For
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass        / http://127.0.0.1:8480/
+    ProxyPassReverse / http://127.0.0.1:8480/
+</VirtualHost>

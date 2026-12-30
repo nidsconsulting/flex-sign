@@ -1,0 +1,14 @@
+{
+  "title": "Pacchetto di prove",
+  "manifest.title": "Manifesto",
+  "manifest.hash": "Digest SHA-256",
+  "seal.alg": "Algoritmo di sigillo",
+  "seal.ref": "Riferimento del sigillo",
+  "event.chain": "Catena di eventi",
+  "event.type": "Tipo",
+  "event.occurred_at": "Avvenuto alle",
+  "download.package": "Scarica pacchetto",
+  "verify.ok": "Integrità verificata",
+  "verify.fail": "Verifica non riuscita",
+  "retention.note": "Conservato secondo la policy di conservazione dell'organizzazione"
+}

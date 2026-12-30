@@ -1,0 +1,41 @@
+{
+  "name": "gopaas-sign",
+  "version": "0.0.0",
+  "private": true,
+  "description": "GoPaaS Sign — signature électronique multi-tenant",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=@gopaas-sign/api --filter=@gopaas-sign/web --filter=@gopaas-sign/worker",
+    "lint": "turbo run lint",
+    "test": "vitest run && turbo run test --filter=!@gopaas-sign/e2e",
+    "test:unit": "vitest run && pnpm --filter @gopaas-sign/api test && pnpm --filter @gopaas-sign/web test && pnpm --filter @gopaas-sign/api-client test",
+    "test:simulation": "vitest run tests/simulation",
+    "test:pentest": "vitest run tests/security",
+    "test:rls": "vitest run tests/security/rls-db.test.ts",
+    "test:e2e": "pnpm --filter @gopaas-sign/e2e test:e2e",
+    "test:all": "pnpm test:unit && pnpm test:simulation && pnpm test:pentest && pnpm test:e2e",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "prisma generate --schema=prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema=prisma/schema.prisma",
+    "bootstrap:org": "pnpm --filter @gopaas-sign/api exec tsx src/cli/bootstrap-org.ts",
+    "db:seed": "prisma db seed --schema=prisma/schema.prisma",
+    "postinstall": "prisma generate --schema=prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "@gopaas-sign/evidence-verify": "workspace:*",
+    "@prisma/client": "^6.1.0",
+    "@types/node": "^20.17.10",
+    "prisma": "^6.1.0",
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

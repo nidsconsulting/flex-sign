@@ -1,0 +1,15 @@
+{
+  "VALIDATION_ERROR": "Invalid data",
+  "UNAUTHORIZED": "Authentication required",
+  "FORBIDDEN": "Access denied",
+  "REQUEST_NOT_FOUND": "Signature request not found",
+  "DOCUMENT_NOT_FOUND": "Document not found",
+  "TEMPLATE_NOT_FOUND": "Template not found",
+  "CONFLICT": "State conflict",
+  "RATE_LIMITED": "Too many requests, try again later",
+  "IDEMPOTENCY_CONFLICT": "Idempotency key conflict",
+  "INTERNAL_ERROR": "Internal error",
+  "SESSION_EXPIRED": "Session expired",
+  "OTP_INVALID": "Invalid OTP code",
+  "OTP_LOCKED": "Too many OTP attempts"
+}

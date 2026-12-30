@@ -1,0 +1,32 @@
+{
+  "name": "nids/gopaas-sign-sdk",
+  "description": "Client REST PHP minimal pour GoPaaS Sign (démo devis → signature → archivage)",
+  "type": "library",
+  "license": "proprietary",
+  "authors": [
+    {
+      "name": "NiDS Consulting"
+    }
+  ],
+  "require": {
+    "php": "^8.1",
+    "guzzlehttp/guzzle": "^7.8"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^10.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "GopaasSign\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "GopaasSign\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit --bootstrap vendor/autoload.php tests"
+  },
+  "minimum-stability": "stable"
+}

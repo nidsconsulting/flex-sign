@@ -1,0 +1,13 @@
+# GoPaaS Sign — déclenche gopaas-sign-backup.service tous les jours à 02:30
+# (heure locale du serveur). Persistent=true : une sauvegarde manquée (serveur
+# éteint à 02:30) est lancée au démarrage suivant.
+[Unit]
+Description=GoPaaS Sign - sauvegarde quotidienne a 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+Unit=gopaas-sign-backup.service
+
+[Install]
+WantedBy=timers.target
